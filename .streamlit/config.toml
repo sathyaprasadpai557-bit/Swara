@@ -1,0 +1,15 @@
+[theme]
+base = "dark"
+primaryColor = "#E9B44C"
+backgroundColor = "#100B20"
+secondaryBackgroundColor = "#19132D"
+textColor = "#F7F1E8"
+font = "sans serif"
+
+[server]
+headless = true
+enableCORS = false
+enableXsrfProtection = false
+
+[browser]
+gatherUsageStats = false

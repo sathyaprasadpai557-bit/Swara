@@ -1,0 +1,50 @@
+# Python & Virtual Environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+v/
+.pytest_cache/
+*.egg-info/
+
+# Environment Variables & Secrets
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+
+# Local Databases (preserve user data locally, never commit DB binaries)
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+data/*.db
+data/*.db-*
+
+# Node & Frontend Builds
+mobile_app/node_modules/
+mobile_app/dist/
+
+# Android / Capacitor Generated & Signing Artifacts
+mobile_app/release_apks/
+*.apk
+*.aab
+*.keystore
+*.jks
+keystore.properties
+mobile_app/android/local.properties
+mobile_app/android/.gradle/
+mobile_app/android/build/
+mobile_app/android/app/build/
+mobile_app/android/capacitor-cordova-android-plugins/
+mobile_app/android/app/src/main/assets/public/
+mobile_app/android/app/src/main/assets/capacitor.config.json
+mobile_app/android/app/src/main/res/xml/config.xml
+
+# Crash Logs & OS Junk
+hs_err_pid*.log
+replay_pid*.log
+.DS_Store
+Thumbs.db

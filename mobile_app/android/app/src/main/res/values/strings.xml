@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">SwaraSadhana</string>
+    <string name="title_activity_main">SwaraSadhana</string>
+    <string name="package_name">com.swarasadhana.app</string>
+    <string name="custom_url_scheme">com.swarasadhana.app</string>
+</resources>
