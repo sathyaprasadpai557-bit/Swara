@@ -1,6 +1,0 @@
-{
-  "tests/test_scoring.py::test_scoring_25_cents_error_gives_75": true,
-  "tests/test_scoring.py::test_scoring_50_cents_error_gives_50": true,
-  "tests/test_scoring.py::test_scoring_100_cents_error_gives_zero": true,
-  "tests/test_app_pages_ui.py::test_app_renders_login_and_authenticated_pages_without_ai_coach": true
-}
