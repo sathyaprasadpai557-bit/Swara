@@ -1,20 +1,32 @@
-# Python & Virtual Environments
+# Python & Compiled Bytecode / Caches
 __pycache__/
+**/__pycache__/
 *.py[cod]
+*.pyo
+*.pyd
 *$py.class
+.pytest_cache/
+**/.pytest_cache/
+CACHEDIR.TAG
+**/CACHEDIR.TAG
+nodeids
+lastfailed
 .venv/
 venv/
 v/
-.pytest_cache/
+pyvenv.cfg
 *.egg-info/
 
-# Environment Variables & Secrets
+# Environment Variables, Keys & Secrets
 .env
 .env.*
 !.env.example
 .streamlit/secrets.toml
+*.pem
+*.key
+secrets.*
 
-# Local Databases (preserve user data locally, never commit DB binaries)
+# Local Databases (preserve user records locally; never push DB binaries)
 *.db
 *.db-shm
 *.db-wal
@@ -23,11 +35,11 @@ v/
 data/*.db
 data/*.db-*
 
-# Node & Frontend Builds
+# Node, Vite & Capacitor Frontend Builds
 mobile_app/node_modules/
 mobile_app/dist/
 
-# Android / Capacitor Generated & Signing Artifacts
+# Android / Capacitor Generated Build Artifacts & Signing Credentials
 mobile_app/release_apks/
 *.apk
 *.aab
@@ -46,5 +58,6 @@ mobile_app/android/app/src/main/res/xml/config.xml
 # Crash Logs & OS Junk
 hs_err_pid*.log
 replay_pid*.log
+pydeck.json
 .DS_Store
 Thumbs.db
