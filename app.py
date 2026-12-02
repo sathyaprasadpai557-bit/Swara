@@ -10,10 +10,11 @@ Provides a personalized swara-learning platform with:
 
 import os
 
-# Ensure thread stability for OpenBLAS / SciPy
+# Ensure thread stability for OpenBLAS / SciPy and keep Streamlit on local SQLite
 os.environ["OPENBLAS_NUM_THREADS"] = "1"
 os.environ["OMP_NUM_THREADS"] = "1"
 os.environ["MKL_NUM_THREADS"] = "1"
+os.environ.setdefault("SWARASADHANA_FORCE_SQLITE", "1")
 
 import base64
 import hashlib

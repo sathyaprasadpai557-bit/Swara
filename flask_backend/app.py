@@ -9,7 +9,7 @@ from datetime import timedelta
 import os
 from pathlib import Path
 import secrets
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Union
 
 from flask import Flask, Response, jsonify, request
 from flask_cors import CORS
@@ -24,9 +24,23 @@ import database
 from reference_mapping import normalize_shruti_label
 
 
-def _resolve_db_path(explicit_db_path: Optional[Path] = None) -> Path:
+def _load_optional_env(env_file: Path) -> None:
+    if not env_file.is_file():
+        return
+    for raw_line in env_file.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, val = line.split("=", 1)
+        os.environ.setdefault(key.strip(), val.strip().strip('"').strip("'"))
+
+
+def _resolve_db_path(explicit_db_path: Optional[Union[Path, str]] = None) -> Union[Path, str]:
     if explicit_db_path is not None:
-        return Path(explicit_db_path)
+        return explicit_db_path if database._is_pg_dsn(explicit_db_path) else Path(explicit_db_path)
+    db_url = os.environ.get("DATABASE_URL", "").strip()
+    if database._is_pg_dsn(db_url):
+        return db_url
     env_path = os.environ.get("SWARASADHANA_DB_PATH")
     if env_path:
         return Path(env_path)
@@ -35,9 +49,9 @@ def _resolve_db_path(explicit_db_path: Optional[Path] = None) -> Path:
 
 def _serialize_session_row(row_dict: Dict[str, Any]) -> Dict[str, Any]:
     return {
-        "id": row_dict["id"],
+        "id": int(row_dict["id"]),
         "client_sync_id": row_dict.get("client_sync_id") or f"srv_{row_dict['id']}",
-        "timestamp": str(row_dict.get("timestamp", "")),
+        "timestamp": str(database._format_db_value(row_dict.get("timestamp", ""))),
         "target_swara": row_dict.get("target_swara", "Sa"),
         "swara_variant": row_dict.get("swara_variant") or "",
         "shruti": normalize_shruti_label(row_dict.get("shruti", "1 Kattai (C)")),
@@ -53,7 +67,9 @@ def _serialize_session_row(row_dict: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def _fetch_sessions_with_sync_id(user_id: int, db_path: Path, limit: Optional[int] = None) -> List[Dict[str, Any]]:
+def _fetch_sessions_with_sync_id(
+    user_id: int, db_path: Union[Path, str], limit: Optional[int] = None
+) -> List[Dict[str, Any]]:
     with database.get_connection(db_path) as conn:
         query = """
             SELECT id, user_id, timestamp, target_swara, swara_variant, shruti,
@@ -72,8 +88,12 @@ def _fetch_sessions_with_sync_id(user_id: int, db_path: Path, limit: Optional[in
         return [_serialize_session_row(dict(r)) for r in rows]
 
 
-def create_app(db_path: Optional[Path] = None) -> Flask:
+def create_app(db_path: Optional[Union[Path, str]] = None) -> Flask:
     """Create and configure the production-ready Flask API server."""
+    backend_dir = Path(__file__).resolve().parent
+    _load_optional_env(backend_dir / ".env")
+    _load_optional_env(backend_dir.parent / ".env")
+
     app = Flask(__name__)
 
     resolved_db = _resolve_db_path(db_path)
@@ -93,12 +113,12 @@ def create_app(db_path: Optional[Path] = None) -> Flask:
     CORS(app, resources={r"/api/*": {"origins": origins}})
     JWTManager(app)
 
-    def current_db() -> Path:
-        return Path(app.config["SWARASADHANA_DB_PATH"])
+    def current_db() -> Union[Path, str]:
+        return app.config["SWARASADHANA_DB_PATH"]
 
     def sanitize_user(user_dict: Dict[str, Any]) -> Dict[str, Any]:
         return {
-            "id": user_dict["id"],
+            "id": int(user_dict["id"]),
             "email": user_dict["email"],
             "full_name": user_dict["full_name"],
             "preferred_shruti": normalize_shruti_label(user_dict.get("preferred_shruti")),
@@ -115,7 +135,20 @@ def create_app(db_path: Optional[Path] = None) -> Flask:
 
     @app.get("/api/health")
     def health():
-        return jsonify({"status": "ok", "service": "swarasadhana-api"}), 200
+        db_target = current_db()
+        is_pg, _, _ = database.resolve_database_target(db_target)
+        engine = "postgresql" if is_pg else "sqlite"
+        try:
+            with database.get_connection(db_target) as conn:
+                conn.execute("SELECT 1").fetchone()
+            return jsonify({"status": "ok", "service": "swarasadhana-api", "database": engine}), 200
+        except Exception as exc:
+            return jsonify({
+                "status": "error",
+                "service": "swarasadhana-api",
+                "database": engine,
+                "error": str(exc),
+            }), 503
 
     @app.post("/api/auth/register")
     def register():

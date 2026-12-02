@@ -9,11 +9,9 @@ services:
     envVars:
       - key: PYTHON_VERSION
         value: "3.11.11"
+      - key: DATABASE_URL
+        sync: false
       - key: JWT_SECRET_KEY
         generateValue: true
-      - key: SWARASADHANA_DB_PATH
-        value: data/swarasadhana.db
       - key: CORS_ORIGINS
         value: https://localhost,capacitor://localhost
-# For persistent cloud SQLite across redeploys on a paid Render Starter plan,
-# set SWARASADHANA_DB_PATH=/var/data/swarasadhana.db and attach a Persistent Disk mounted at /var/data.
