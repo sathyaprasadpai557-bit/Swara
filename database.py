@@ -38,7 +38,16 @@ except ImportError:  # pragma: no cover - sqlite-only environments
 DB_PATH = Path(__file__).parent / "data" / "swarasadhana.db"
 
 _PG_POOL_LOCK = threading.Lock()
-_PG_POOLS: Dict[str, Any] = {}
+_PG_POOLS: Dict[Tuple[str, int], Any] = {}
+
+
+def _reset_pg_pools_in_child() -> None:
+    """Discard inherited parent ConnectionPool objects after POSIX fork() (Gunicorn workers)."""
+    _PG_POOLS.clear()
+
+
+if hasattr(os, "register_at_fork"):
+    os.register_at_fork(after_in_child=_reset_pg_pools_in_child)
 
 
 def _is_pg_dsn(value: Any) -> bool:
@@ -149,19 +158,21 @@ def _get_pg_pool(pg_url: str) -> Any:
             "Install it via `pip install \"psycopg[binary,pool]>=3.2.0\"`."
         )
     with _PG_POOL_LOCK:
-        pool = _PG_POOLS.get(pg_url)
+        key = (pg_url, os.getpid())
+        pool = _PG_POOLS.get(key)
         if pool is None:
             pool = ConnectionPool(
                 conninfo=pg_url,
-                min_size=1,
-                max_size=5,
-                timeout=20.0,
+                min_size=0,
+                max_size=8,
+                timeout=25.0,
                 max_lifetime=300.0,
+                max_idle=120.0,
                 open=True,
-                kwargs={"row_factory": dict_row},
+                kwargs={"row_factory": dict_row, "connect_timeout": 10},
                 check=ConnectionPool.check_connection,
             )
-            _PG_POOLS[pg_url] = pool
+            _PG_POOLS[key] = pool
         return pool
 
 

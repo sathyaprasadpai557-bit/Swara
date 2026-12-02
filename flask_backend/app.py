@@ -19,6 +19,7 @@ from flask_jwt_extended import (
     get_jwt_identity,
     jwt_required,
 )
+from werkzeug.exceptions import HTTPException
 
 import database
 from reference_mapping import normalize_shruti_label
@@ -98,6 +99,8 @@ def create_app(db_path: Optional[Union[Path, str]] = None) -> Flask:
 
     resolved_db = _resolve_db_path(db_path)
     database.init_db(resolved_db)
+    # Release any pre-fork pool threads so Gunicorn workers create fresh pools cleanly
+    database.close_pg_pools()
 
     jwt_secret = os.environ.get("JWT_SECRET_KEY") or os.environ.get("SECRET_KEY")
     if not jwt_secret:
@@ -347,6 +350,12 @@ def create_app(db_path: Optional[Union[Path, str]] = None) -> Flask:
         if not deleted:
             return jsonify({"error": "Session not found"}), 404
         return jsonify({"deleted": True, "id": session_id}), 200
+
+    @app.errorhandler(Exception)
+    def handle_unexpected_error(exc: Exception):
+        if isinstance(exc, HTTPException):
+            return exc
+        return jsonify({"error": f"Internal server error: {str(exc)}"}), 500
 
     return app
 
