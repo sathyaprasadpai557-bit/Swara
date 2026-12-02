@@ -1,0 +1,30 @@
+{
+  "system_title": "Shruti Practice: Carnatic Swara Pitch Accuracy Evaluation",
+  "version": "2.1.0-validated-scoring",
+  "fixed_register_convention": {
+    "name": "Madhya Sthayi",
+    "octave_offset": 0,
+    "description": "Standard middle octave register relative to selected Adhara Shadjam (x 1.0). Octave errors are not folded."
+  },
+  "scoring": {
+    "full_penalty_cents": 100.0,
+    "formula_description": "100 * max(0, 1 - mean_absolute_cents / full_penalty_cents)",
+    "disclaimer": "Pitch accuracy is a practice score based on average absolute pitch deviation. Its scoring scale has not yet been validated against instructor ratings."
+  },
+  "validation_thresholds": {
+    "min_sustained_segment_seconds": 0.50,
+    "min_total_voiced_seconds": 0.40,
+    "min_voiced_coverage_ratio": 0.18,
+    "max_pitch_jump_rate_st_per_sec": 30.0,
+    "silence_rms_threshold_db": -40.0,
+    "max_recording_safety_seconds": 15.0
+  },
+  "analysis_settings": {
+    "supported_formats": ["WAV", "MP3"],
+    "fmin_hz": 65.4,
+    "fmax_hz": 1046.5,
+    "frame_length": 2048,
+    "hop_length": 512,
+    "clipping_threshold": 0.999
+  }
+}

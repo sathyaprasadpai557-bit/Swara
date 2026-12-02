@@ -1,0 +1,1728 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <title>Microphone Recording &amp; Live Swara Pitch Graph</title>
+  <style>
+    :root {
+      --bg-deep: #100B20;
+      --bg-indigo: #19132D;
+      --card-purple: #241A3B;
+      --border-purple: #3E2F5E;
+      --gold: #E9B44C;
+      --amber: #FFB547;
+      --violet: #A66CFF;
+      --ivory: #F7F1E8;
+      --lavender: #B8AECF;
+      --recording-red: #EF4444;
+      --recording-red-hover: #DC2626;
+      --graph-bg: #100B20;
+      --graph-border: #3E2F5E;
+      --cyan-pitch: #20D9F2;
+      --gold-target: #E9B44C;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 6px 2px 12px 2px;
+      background: transparent;
+      color: var(--ivory);
+      font-family: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      user-select: none;
+      overflow-x: hidden;
+    }
+
+    .mic-container {
+      width: 100%;
+      max-width: 720px;
+      background: var(--bg-indigo);
+      border: 1px solid var(--border-purple);
+      border-radius: 18px;
+      padding: 16px 16px 14px 16px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .target-panel {
+      width: 100%;
+      background: var(--card-purple);
+      border: 1px solid var(--border-purple);
+      border-radius: 12px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .target-panel-item {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+
+    .target-panel-item .label {
+      font-size: 0.70rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--gold);
+      font-weight: 700;
+      margin-bottom: 2px;
+    }
+
+    .target-panel-item .val {
+      font-size: 0.94rem;
+      font-weight: 700;
+      color: var(--ivory);
+    }
+
+    .preview-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--card-purple);
+      color: var(--ivory);
+      border: 1px solid var(--border-purple);
+      border-radius: 999px;
+      padding: 7px 16px;
+      font-size: 0.84rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s ease;
+      margin-bottom: 12px;
+    }
+
+    .preview-btn:hover:not(:disabled) {
+      border-color: var(--gold);
+      color: var(--gold);
+    }
+
+    .preview-btn.playing {
+      background: rgba(233, 180, 76, 0.16);
+      border-color: var(--gold);
+      color: var(--gold);
+    }
+
+    .preview-btn:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    .preview-icon {
+      width: 16px;
+      height: 16px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .countdown-card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--card-purple);
+      border: 1px solid var(--gold);
+      border-radius: 14px;
+      padding: 12px 16px;
+      text-align: center;
+      margin-bottom: 12px;
+    }
+
+    .countdown-badge {
+      font-size: 0.72rem;
+      font-weight: 800;
+      letter-spacing: 0.08em;
+      color: var(--gold);
+      margin-bottom: 4px;
+    }
+
+    .countdown-display {
+      font-size: 2rem;
+      font-weight: 800;
+      color: var(--ivory);
+      line-height: 1.15;
+    }
+
+    .countdown-sub {
+      font-size: 0.84rem;
+      color: var(--lavender);
+      margin-top: 4px;
+    }
+
+    .count-num {
+      color: var(--amber);
+    }
+
+    .start-pop {
+      color: #4ADE80;
+    }
+
+    .button-wrapper {
+      position: relative;
+      width: 96px;
+      height: 96px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin: 4px 0 10px 0;
+    }
+
+    .pulse-ring {
+      position: absolute;
+      width: 96px;
+      height: 96px;
+      border-radius: 50%;
+      border: 2px solid rgba(239, 68, 68, 0.55);
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .pulse-ring.active {
+      animation: micPulse 1.6s ease-out infinite;
+    }
+
+    @keyframes micPulse {
+      0% {
+        transform: scale(0.95);
+        opacity: 0.85;
+      }
+      100% {
+        transform: scale(1.42);
+        opacity: 0;
+      }
+    }
+
+    .mic-button {
+      width: 82px;
+      height: 82px;
+      border-radius: 50%;
+      border: 2px solid var(--gold);
+      background: linear-gradient(135deg, #2D2148 0%, #241A3B 100%);
+      color: var(--gold);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 8px 22px rgba(6, 4, 16, 0.55);
+      transition: transform 0.16s ease, box-shadow 0.2s ease, background 0.2s ease;
+    }
+
+    .mic-button:hover {
+      transform: scale(1.04);
+      box-shadow: 0 10px 26px rgba(233, 180, 76, 0.28);
+    }
+
+    .mic-button.recording {
+      background: linear-gradient(135deg, var(--recording-red) 0%, var(--recording-red-hover) 100%);
+      border-color: #FCA5A5;
+      color: #FFFFFF;
+    }
+
+    .mic-button.paused {
+      background: linear-gradient(135deg, #D97706 0%, #B45309 100%);
+      border-color: var(--amber);
+      color: #FFFFFF;
+    }
+
+    .icon-svg {
+      width: 32px;
+      height: 32px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 2.1;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .stop-square {
+      width: 24px;
+      height: 24px;
+      background: #FFFFFF;
+      border-radius: 5px;
+    }
+
+    .transport-bar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-bottom: 8px;
+    }
+
+    .ctrl-btn {
+      background: var(--card-purple);
+      color: var(--ivory);
+      border: 1px solid var(--border-purple);
+      border-radius: 10px;
+      padding: 6px 14px;
+      font-size: 0.80rem;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .ctrl-btn:hover:not(:disabled) {
+      border-color: var(--gold);
+      color: var(--gold);
+    }
+
+    .ctrl-btn.primary {
+      background: linear-gradient(135deg, #E9B44C 0%, #FFB547 100%);
+      color: #100B20;
+      border-color: #E9B44C;
+    }
+
+    .ctrl-btn.primary:hover:not(:disabled) {
+      filter: brightness(1.06);
+      color: #100B20;
+    }
+
+    .ctrl-btn.danger:not(:disabled) {
+      border-color: rgba(239, 68, 68, 0.55);
+      color: #FCA5A5;
+    }
+
+    .ctrl-btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    .status-container {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      margin-bottom: 10px;
+      min-height: 22px;
+    }
+
+    .status-label {
+      font-size: 0.84rem;
+      font-weight: 600;
+      color: var(--lavender);
+    }
+
+    .timer-badge {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      background: rgba(239, 68, 68, 0.16);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      color: #FECACA;
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 2px 10px;
+      border-radius: 999px;
+    }
+
+    .timer-badge.visible {
+      display: inline-flex;
+    }
+
+    .recording-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: #EF4444;
+    }
+
+    .error-msg {
+      display: none;
+      width: 100%;
+      background: rgba(127, 29, 29, 0.3);
+      border: 1px solid rgba(239, 68, 68, 0.45);
+      color: #FECACA;
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 0.82rem;
+      margin-bottom: 10px;
+      text-align: center;
+    }
+
+    .live-pitch-panel {
+      width: 100%;
+      background: var(--card-purple);
+      border: 1px solid var(--border-purple);
+      border-radius: 12px;
+      padding: 9px 12px;
+      margin-bottom: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .panel-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .live-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #20D9F2;
+      box-shadow: 0 0 8px #20D9F2;
+    }
+
+    .live-dot.idle {
+      background: #64748B;
+      box-shadow: none;
+    }
+
+    .live-label {
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--ivory);
+    }
+
+    .panel-metrics {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .metric-chip {
+      background: var(--bg-deep);
+      border: 1px solid var(--border-purple);
+      border-radius: 8px;
+      padding: 3px 8px;
+      font-size: 0.74rem;
+    }
+
+    .chip-label {
+      color: var(--lavender);
+      margin-right: 3px;
+    }
+
+    .chip-val {
+      color: var(--ivory);
+      font-weight: 700;
+    }
+
+    .status-badge {
+      font-size: 0.72rem;
+      font-weight: 800;
+      padding: 3px 10px;
+      border-radius: 12px;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+    }
+
+    .badge-intune {
+      background: #192E2B;
+      color: #4ADE80;
+      border: 1px solid #4ADE80;
+    }
+
+    .badge-sharp {
+      background: #2E2417;
+      color: #FFB547;
+      border: 1px solid #FFB547;
+    }
+
+    .badge-flat {
+      background: #1B243E;
+      color: #20D9F2;
+      border: 1px solid #20D9F2;
+    }
+
+    .badge-waiting {
+      background: var(--bg-deep);
+      color: var(--lavender);
+      border: 1px solid var(--border-purple);
+    }
+
+    .waveform-box {
+      width: 100%;
+      background: var(--graph-bg);
+      border: 1px solid var(--graph-border);
+      border-radius: 12px;
+      overflow: hidden;
+      margin-bottom: 10px;
+    }
+
+    .waveform-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 5px 12px;
+      background: var(--card-purple);
+      border-bottom: 1px solid var(--border-purple);
+      font-size: 0.72rem;
+      font-weight: 700;
+      color: var(--lavender);
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+    }
+
+    #waveformCanvas {
+      width: 100%;
+      height: 58px;
+      display: block;
+    }
+
+    .pitch-graph-container {
+      width: 100%;
+      background: var(--graph-bg);
+      border: 1px solid var(--graph-border);
+      border-radius: 14px;
+      overflow: hidden;
+      position: relative;
+    }
+
+    #pitchCanvas {
+      width: 100%;
+      height: 245px;
+      display: block;
+    }
+
+    .graph-legend {
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      gap: 16px;
+      flex-wrap: wrap;
+      padding: 7px 12px;
+      background: var(--card-purple);
+      border-top: 1px solid var(--border-purple);
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--lavender);
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-color {
+      width: 12px;
+      height: 3px;
+      border-radius: 2px;
+      display: inline-block;
+    }
+
+    .legend-color.cyan {
+      background: #00F0FF;
+    }
+
+    .legend-color.gold {
+      background: #E9B44C;
+    }
+
+    .legend-color.grey {
+      background: #64748B;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="mic-container">
+
+    <div class="target-panel" id="targetPanel">
+      <div class="target-panel-item">
+        <span class="label">Target</span>
+        <span class="val" id="targetSwaraVal">Sa (Shadjam)</span>
+      </div>
+      <div class="target-panel-item">
+        <span class="label">Shruti</span>
+        <span class="val" id="targetShrutiVal">1 Kattai (C)</span>
+      </div>
+      <div class="target-panel-item">
+        <span class="label">Frequency</span>
+        <span class="val" id="targetFreqVal">261.63 Hz</span>
+      </div>
+    </div>
+
+    <button id="previewBtn" class="preview-btn" type="button"
+      title="Click to hear clean reference tone for the selected swara">
+      <svg class="preview-icon" viewBox="0 0 24 24">
+        <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+        <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+        <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+      </svg>
+      <span id="previewBtnText">Preview Target Swara</span>
+    </button>
+
+    <div id="countdownBox" class="countdown-card" style="display: none;">
+      <div class="countdown-badge" id="countdownBadge">REFERENCE TONE</div>
+      <div class="countdown-display" id="countdownDisplay">🎵</div>
+      <div class="countdown-sub" id="countdownSub">Sa • 261.63 Hz</div>
+    </div>
+
+    <div class="button-wrapper">
+      <div id="pulseRing" class="pulse-ring"></div>
+      <button id="micBtn" class="mic-button" aria-label="Microphone record button"
+        title="Click to start recording your swara">
+        <svg id="micIcon" class="icon-svg" viewBox="0 0 24 24">
+          <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"></path>
+          <path d="M19 10v2a7 7 0 0 1-14 0v-2"></path>
+          <line x1="12" y1="19" x2="12" y2="22"></line>
+          <line x1="8" y1="22" x2="16" y2="22"></line>
+        </svg>
+        <div id="stopIcon" class="stop-square" style="display: none;"></div>
+      </button>
+    </div>
+
+    <div class="transport-bar">
+      <button id="startCtrlBtn" class="ctrl-btn primary" type="button">Start</button>
+      <button id="pauseCtrlBtn" class="ctrl-btn" type="button" disabled>Pause</button>
+      <button id="resumeCtrlBtn" class="ctrl-btn" type="button" disabled>Resume</button>
+      <button id="stopCtrlBtn" class="ctrl-btn danger" type="button" disabled>Stop &amp; Analyze</button>
+    </div>
+
+    <div class="status-container">
+      <div id="statusLabel" class="status-label">Tap Start or microphone to record</div>
+      <div id="timerBadge" class="timer-badge">
+        <span class="recording-dot"></span>
+        <span id="timerText">00:00</span>
+      </div>
+    </div>
+    <div id="errorBox" class="error-msg"></div>
+
+    <div id="livePitchPanel" class="live-pitch-panel">
+      <div class="panel-left">
+        <div id="liveStatusDot" class="live-dot idle"></div>
+        <div id="liveStatusText" class="live-label">Waiting for your voice...</div>
+      </div>
+      <div class="panel-metrics">
+        <div class="metric-chip">
+          <span class="chip-label">Target:</span>
+          <span class="chip-val" id="metricTarget">Sa (261.6 Hz)</span>
+        </div>
+        <div class="metric-chip">
+          <span class="chip-label">Detected:</span>
+          <span class="chip-val" id="metricDetected">--</span>
+        </div>
+        <div class="metric-chip">
+          <span class="chip-label">Freq:</span>
+          <span class="chip-val" id="metricFreq">-- Hz</span>
+        </div>
+        <div class="metric-chip">
+          <span class="chip-label">Dev:</span>
+          <span class="chip-val" id="metricDev">-- cents</span>
+        </div>
+        <span id="pitchStatusBadge" class="status-badge badge-waiting">Ready</span>
+      </div>
+    </div>
+
+    <div class="waveform-box">
+      <div class="waveform-header">
+        <span>Live Vocal Waveform</span>
+        <span style="color: #E9B44C;">Time Domain</span>
+      </div>
+      <canvas id="waveformCanvas" width="680" height="58"></canvas>
+    </div>
+
+    <div class="pitch-graph-container">
+      <canvas id="pitchCanvas" width="680" height="245"></canvas>
+      <div class="graph-legend">
+        <span class="legend-item"><span class="legend-color cyan"></span> Vocal Pitch</span>
+        <span class="legend-item"><span class="legend-color gold"></span> Target Reference</span>
+        <span class="legend-item"><span class="legend-color grey"></span> Unvoiced / Breath</span>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    function sendMessageToStreamlit(type, data) {
+      window.parent.postMessage(Object.assign({ isStreamlitMessage: true, type: type }, data), "*");
+    }
+
+    function setFrameHeight(height) {
+      const measured = height || document.body.scrollHeight || 680;
+      sendMessageToStreamlit("streamlit:setFrameHeight", { height: Math.max(measured, 660) });
+    }
+
+    function setComponentValue(value) {
+      sendMessageToStreamlit("streamlit:setComponentValue", { value: value });
+    }
+
+    let targetHz = 261.63;
+    let tonicHz = 261.63;
+    let targetSwara = "Sa (Shadjam)";
+    let shrutiName = "1 Kattai (C)";
+    let countInEnabled = true;
+    let countInSoundEnabled = true;
+    let isFreePractice = false;
+    let lastPreviewTriggerId = null;
+    let swaraGrid = [];
+
+    let audioContext = null;
+    let playbackAudioCtx = null;
+    let mediaStream = null;
+    let scriptProcessor = null;
+    let analyserNode = null;
+    let animFrameId = null;
+    let recordedPCM = [];
+    let isRecording = false;
+    let isPaused = false;
+    let isCountingIn = false;
+    let timerInterval = null;
+    let elapsedSeconds = 0;
+    let pauseStartedAt = 0;
+    const MAX_RECORDING_SECONDS = 30;
+
+    let recordingStartTime = 0;
+    let pitchHistory = [];
+    let recentPitchBuffer = [];
+    let lastSmoothedFreq = 0;
+    let timeDomainBuffer = null;
+
+    let activeOscillators = [];
+    let activeGainNodes = [];
+    let previewTimerId = null;
+    let countdownTimerId = null;
+
+    const micBtn = document.getElementById("micBtn");
+    const micIcon = document.getElementById("micIcon");
+    const stopIcon = document.getElementById("stopIcon");
+    const pulseRing = document.getElementById("pulseRing");
+    const startCtrlBtn = document.getElementById("startCtrlBtn");
+    const pauseCtrlBtn = document.getElementById("pauseCtrlBtn");
+    const resumeCtrlBtn = document.getElementById("resumeCtrlBtn");
+    const stopCtrlBtn = document.getElementById("stopCtrlBtn");
+    const statusLabel = document.getElementById("statusLabel");
+    const timerBadge = document.getElementById("timerBadge");
+    const timerText = document.getElementById("timerText");
+    const errorBox = document.getElementById("errorBox");
+
+    const targetSwaraVal = document.getElementById("targetSwaraVal");
+    const targetShrutiVal = document.getElementById("targetShrutiVal");
+    const targetFreqVal = document.getElementById("targetFreqVal");
+    const previewBtn = document.getElementById("previewBtn");
+    const previewBtnText = document.getElementById("previewBtnText");
+    const countdownBox = document.getElementById("countdownBox");
+    const countdownBadge = document.getElementById("countdownBadge");
+    const countdownDisplay = document.getElementById("countdownDisplay");
+    const countdownSub = document.getElementById("countdownSub");
+
+    const liveStatusDot = document.getElementById("liveStatusDot");
+    const liveStatusText = document.getElementById("liveStatusText");
+    const metricTarget = document.getElementById("metricTarget");
+    const metricDetected = document.getElementById("metricDetected");
+    const metricFreq = document.getElementById("metricFreq");
+    const metricDev = document.getElementById("metricDev");
+    const pitchStatusBadge = document.getElementById("pitchStatusBadge");
+
+    const waveformCanvas = document.getElementById("waveformCanvas");
+    const waveCtx = waveformCanvas.getContext("2d");
+    const pitchCanvas = document.getElementById("pitchCanvas");
+    const canvasCtx = pitchCanvas.getContext("2d");
+
+    const WESTERN_NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+
+    let isReadySent = false;
+    function notifyReady() {
+      if (!isReadySent) {
+        isReadySent = true;
+        sendMessageToStreamlit("streamlit:componentReady", { apiVersion: 1 });
+      }
+      setFrameHeight();
+    }
+
+    window.addEventListener("load", () => {
+      notifyReady();
+      setupCanvasResolution();
+      drawWaveform(null);
+      drawPitchGraph();
+    });
+
+    window.addEventListener("resize", () => {
+      setupCanvasResolution();
+      drawWaveform(null);
+      drawPitchGraph();
+      setFrameHeight();
+    });
+
+    function setupCanvasResolution() {
+      const dpr = window.devicePixelRatio || 1;
+      const wRect = waveformCanvas.getBoundingClientRect();
+      const wWidth = wRect.width || waveformCanvas.parentElement.clientWidth || 640;
+      waveformCanvas.width = Math.floor(wWidth * dpr);
+      waveformCanvas.height = Math.floor(58 * dpr);
+      waveCtx.setTransform(1, 0, 0, 1, 0, 0);
+      waveCtx.scale(dpr, dpr);
+
+      const rect = pitchCanvas.getBoundingClientRect();
+      const cssWidth = rect.width || pitchCanvas.parentElement.clientWidth || 640;
+      const cssHeight = 245;
+      pitchCanvas.width = Math.floor(cssWidth * dpr);
+      pitchCanvas.height = Math.floor(cssHeight * dpr);
+      canvasCtx.setTransform(1, 0, 0, 1, 0, 0);
+      canvasCtx.scale(dpr, dpr);
+    }
+
+    function drawWaveform(samples) {
+      const rect = waveformCanvas.getBoundingClientRect();
+      const w = rect.width || waveformCanvas.parentElement.clientWidth || 640;
+      const h = 58;
+      waveCtx.clearRect(0, 0, w, h);
+      waveCtx.fillStyle = "#100B20";
+      waveCtx.fillRect(0, 0, w, h);
+
+      waveCtx.strokeStyle = "rgba(184, 174, 207, 0.16)";
+      waveCtx.lineWidth = 1;
+      waveCtx.beginPath();
+      waveCtx.moveTo(0, h / 2);
+      waveCtx.lineTo(w, h / 2);
+      waveCtx.stroke();
+
+      if (!samples || samples.length === 0) return;
+
+      waveCtx.strokeStyle = isPaused ? "#E9B44C" : "#A66CFF";
+      waveCtx.lineWidth = 1.8;
+      waveCtx.beginPath();
+      const step = Math.max(1, Math.floor(samples.length / w));
+      for (let x = 0; x < w; x++) {
+        const idx = Math.min(samples.length - 1, x * step);
+        const y = (h / 2) + (samples[idx] * (h * 0.42));
+        if (x === 0) waveCtx.moveTo(x, y);
+        else waveCtx.lineTo(x, y);
+      }
+      waveCtx.stroke();
+    }
+
+    function getDefaultSwaraGrid(tonic) {
+      const t = tonic || 261.63;
+      const ratios = [
+        { id: "sa_mandra", swara: "Sa", symbol: "Sa.", semitones: -12.0, ratio: 0.5, freq: t * 0.5, note: "C3" },
+        { id: "ri_mandra", swara: "Ri", symbol: "Ri.", semitones: -10.0, ratio: 9 / 16, freq: t * (9 / 16), note: "D3" },
+        { id: "ga_mandra", swara: "Ga", symbol: "Ga.", semitones: -8.0, ratio: 5 / 8, freq: t * (5 / 8), note: "E3" },
+        { id: "ma_mandra", swara: "Ma", symbol: "Ma.", semitones: -7.0, ratio: 2 / 3, freq: t * (2 / 3), note: "F3" },
+        { id: "pa_mandra", swara: "Pa", symbol: "Pa.", semitones: -5.0, ratio: 0.75, freq: t * 0.75, note: "G3" },
+        { id: "dha_mandra", swara: "Dha", symbol: "Dha.", semitones: -3.0, ratio: 5 / 6, freq: t * (5 / 6), note: "A3" },
+        { id: "ni_mandra", swara: "Ni", symbol: "Ni.", semitones: -1.0, ratio: 15 / 16, freq: t * (15 / 16), note: "B3" },
+        { id: "sa_madhya", swara: "Sa", symbol: "Sa", semitones: 0.0, ratio: 1.0, freq: t, note: "C4" },
+        { id: "ri_madhya", swara: "Ri", symbol: "Ri", semitones: 2.0, ratio: 9 / 8, freq: t * (9 / 8), note: "D4" },
+        { id: "ga_madhya", swara: "Ga", symbol: "Ga", semitones: 4.0, ratio: 5 / 4, freq: t * (5 / 4), note: "E4" },
+        { id: "ma_madhya", swara: "Ma", symbol: "Ma", semitones: 5.0, ratio: 4 / 3, freq: t * (4 / 3), note: "F4" },
+        { id: "pa_madhya", swara: "Pa", symbol: "Pa", semitones: 7.0, ratio: 1.5, freq: t * 1.5, note: "G4" },
+        { id: "dha_madhya", swara: "Dha", symbol: "Dha", semitones: 9.0, ratio: 5 / 3, freq: t * (5 / 3), note: "A4" },
+        { id: "ni_madhya", swara: "Ni", symbol: "Ni", semitones: 11.0, ratio: 15 / 8, freq: t * (15 / 8), note: "B4" },
+        { id: "sa_tara", swara: "Sa", symbol: "Ṡa", semitones: 12.0, ratio: 2.0, freq: t * 2.0, note: "C5" },
+        { id: "ri_tara", swara: "Ri", symbol: "Ṙi", semitones: 14.0, ratio: 9 / 4, freq: t * (9 / 4), note: "D5" },
+        { id: "ga_tara", swara: "Ga", symbol: "Ġa", semitones: 16.0, ratio: 5 / 2, freq: t * (5 / 2), note: "E5" },
+        { id: "ma_tara", swara: "Ma", symbol: "Ṁa", semitones: 17.0, ratio: 8 / 3, freq: t * (8 / 3), note: "F5" },
+        { id: "pa_tara", swara: "Pa", symbol: "Ṗa", semitones: 19.0, ratio: 3.0, freq: t * 3.0, note: "G5" },
+      ];
+      return ratios.map(r => ({
+        ...r,
+        frequency: r.freq,
+        western_note: r.note,
+        is_target: Math.abs(r.freq - targetHz) < 2.0
+      }));
+    }
+
+    function updateTargetPanel() {
+      if (targetSwaraVal) targetSwaraVal.textContent = targetSwara;
+      if (targetShrutiVal) targetShrutiVal.textContent = shrutiName;
+      if (targetFreqVal) {
+        if (targetHz && targetHz > 0 && !isFreePractice) {
+          targetFreqVal.textContent = `${targetHz.toFixed(2)} Hz`;
+        } else {
+          targetFreqVal.textContent = "Auto-Detect";
+        }
+      }
+      if (metricTarget) {
+        metricTarget.textContent = `${targetSwara.split(" ")[0]} (${targetHz.toFixed(1)} Hz)`;
+      }
+    }
+
+    window.addEventListener("message", (event) => {
+      if (event.data && event.data.type === "streamlit:render") {
+        notifyReady();
+        const args = event.data.args || {};
+        if (args.target_hz !== undefined && args.target_hz !== null) targetHz = Number(args.target_hz);
+        if (args.tonic_hz !== undefined && args.tonic_hz !== null) tonicHz = Number(args.tonic_hz);
+        else tonicHz = targetHz;
+        if (args.target_swara !== undefined) targetSwara = String(args.target_swara);
+        if (args.shruti_name !== undefined) shrutiName = String(args.shruti_name);
+        if (args.count_in_enabled !== undefined) countInEnabled = Boolean(args.count_in_enabled);
+        if (args.count_in_sound_enabled !== undefined) countInSoundEnabled = Boolean(args.count_in_sound_enabled);
+        if (args.is_free_practice !== undefined) isFreePractice = Boolean(args.is_free_practice);
+        if (args.swara_grid && Array.isArray(args.swara_grid)) swaraGrid = args.swara_grid;
+
+        updateTargetPanel();
+        setupCanvasResolution();
+        drawPitchGraph();
+        setFrameHeight();
+
+        if (args.preview_trigger_id && args.preview_trigger_id !== lastPreviewTriggerId) {
+          lastPreviewTriggerId = args.preview_trigger_id;
+          handlePreviewClick();
+        }
+      }
+    });
+
+    function formatTime(totalSeconds) {
+      const mins = Math.floor(totalSeconds / 60).toString().padStart(2, "0");
+      const secs = (totalSeconds % 60).toString().padStart(2, "0");
+      return `${mins}:${secs}`;
+    }
+
+    function showError(msg) {
+      errorBox.textContent = msg;
+      errorBox.style.display = "block";
+      setFrameHeight();
+    }
+
+    function clearError() {
+      errorBox.textContent = "";
+      errorBox.style.display = "none";
+      setFrameHeight();
+    }
+
+    function detectPitchYIN(buffer, sampleRate) {
+      const bufferSize = buffer.length;
+      let sumSq = 0;
+      for (let i = 0; i < bufferSize; i++) {
+        sumSq += buffer[i] * buffer[i];
+      }
+      const rms = Math.sqrt(sumSq / bufferSize);
+      if (rms < 0.012) {
+        return { voiced: false, freq: 0, confidence: 0 };
+      }
+
+      const minFreq = 65.0;
+      const maxFreq = 1100.0;
+      const minPeriod = Math.floor(sampleRate / maxFreq);
+      const maxPeriod = Math.min(Math.floor(bufferSize / 2), Math.ceil(sampleRate / minFreq));
+
+      const yinBuffer = new Float32Array(maxPeriod);
+      for (let tau = minPeriod; tau < maxPeriod; tau++) {
+        let diffSum = 0;
+        for (let i = 0; i < maxPeriod; i++) {
+          const delta = buffer[i] - buffer[i + tau];
+          diffSum += delta * delta;
+        }
+        yinBuffer[tau] = diffSum;
+      }
+
+      yinBuffer[0] = 1;
+      let runningSum = 0;
+      for (let tau = 1; tau < maxPeriod; tau++) {
+        runningSum += yinBuffer[tau];
+        yinBuffer[tau] = (yinBuffer[tau] * tau) / (runningSum || 1);
+      }
+
+      const threshold = 0.15;
+      let tauFound = -1;
+      for (let tau = minPeriod; tau < maxPeriod; tau++) {
+        if (yinBuffer[tau] < threshold) {
+          while (tau + 1 < maxPeriod && yinBuffer[tau + 1] < yinBuffer[tau]) {
+            tau++;
+          }
+          tauFound = tau;
+          break;
+        }
+      }
+
+      if (tauFound === -1) {
+        let minVal = 1;
+        let minTau = -1;
+        for (let tau = minPeriod; tau < maxPeriod; tau++) {
+          if (yinBuffer[tau] < minVal) {
+            minVal = yinBuffer[tau];
+            minTau = tau;
+          }
+        }
+        if (minTau !== -1 && minVal < 0.25) {
+          tauFound = minTau;
+        } else {
+          return { voiced: false, freq: 0, confidence: 0 };
+        }
+      }
+
+      let betterTau = tauFound;
+      if (tauFound > 0 && tauFound < maxPeriod - 1) {
+        const s0 = yinBuffer[tauFound - 1];
+        const s1 = yinBuffer[tauFound];
+        const s2 = yinBuffer[tauFound + 1];
+        const bottom = 2 * (2 * s1 - s2 - s0);
+        if (bottom !== 0) {
+          betterTau = tauFound + (s2 - s0) / bottom;
+        }
+      }
+
+      const freq = sampleRate / betterTau;
+      if (freq < minFreq || freq > maxFreq || isNaN(freq)) {
+        return { voiced: false, freq: 0, confidence: 0 };
+      }
+
+      const confidence = Math.max(0, Math.min(1, 1 - yinBuffer[tauFound]));
+      return { voiced: true, freq: freq, confidence: confidence };
+    }
+
+    function computeMedian(arr) {
+      if (!arr || arr.length === 0) return 0;
+      const sorted = [...arr].sort((a, b) => a - b);
+      const mid = Math.floor(sorted.length / 2);
+      return sorted.length % 2 !== 0 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+    }
+
+    function freqToWesternNote(freq) {
+      if (!freq || freq <= 0) return "--";
+      const midi = 69.0 + 12.0 * Math.log2(freq / 440.0);
+      const closestMidi = Math.round(midi);
+      const note = WESTERN_NOTES[(closestMidi % 12 + 12) % 12];
+      const oct = Math.floor(closestMidi / 12) - 1;
+      return `${note}${oct}`;
+    }
+
+    function freqToClosestSwara(freq, tHz) {
+      if (!freq || freq <= 0 || !tHz || tHz <= 0) return "Sa";
+      const semitones = 12.0 * Math.log2(freq / tHz);
+      const roundedSt = ((Math.round(semitones) % 12) + 12) % 12;
+      const swaraNames = ["Sa", "Ri", "Ri", "Ga", "Ga", "Ma", "Ma", "Pa", "Dha", "Dha", "Ni", "Ni"];
+      return swaraNames[roundedSt];
+    }
+
+    function stopAllAudio() {
+      if (previewTimerId) {
+        clearTimeout(previewTimerId);
+        previewTimerId = null;
+      }
+      if (countdownTimerId) {
+        clearTimeout(countdownTimerId);
+        countdownTimerId = null;
+      }
+      for (const osc of activeOscillators) {
+        try {
+          osc.stop();
+          osc.disconnect();
+        } catch (e) { }
+      }
+      activeOscillators = [];
+      for (const g of activeGainNodes) {
+        try {
+          g.disconnect();
+        } catch (e) { }
+      }
+      activeGainNodes = [];
+    }
+
+    function playTargetTone(freq, durationSec = 2.0, onComplete = null) {
+      stopAllAudio();
+      if (!freq || freq <= 0) {
+        if (onComplete) onComplete();
+        return;
+      }
+
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!playbackAudioCtx || playbackAudioCtx.state === "closed") {
+        playbackAudioCtx = new AudioCtx();
+      }
+      if (playbackAudioCtx.state === "suspended") {
+        playbackAudioCtx.resume();
+      }
+
+      const now = playbackAudioCtx.currentTime;
+      const masterGain = playbackAudioCtx.createGain();
+      masterGain.gain.setValueAtTime(0.0001, now);
+      masterGain.gain.linearRampToValueAtTime(0.26, now + 0.25);
+      masterGain.gain.setValueAtTime(0.26, Math.max(now + 0.25, now + durationSec - 0.35));
+      masterGain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
+
+      const osc1 = playbackAudioCtx.createOscillator();
+      osc1.type = "sine";
+      osc1.frequency.setValueAtTime(freq, now);
+      osc1.connect(masterGain);
+
+      const osc2 = playbackAudioCtx.createOscillator();
+      osc2.type = "sine";
+      osc2.frequency.setValueAtTime(freq * 2, now);
+      const gain2 = playbackAudioCtx.createGain();
+      gain2.gain.setValueAtTime(0.16, now);
+      osc2.connect(gain2);
+      gain2.connect(masterGain);
+
+      masterGain.connect(playbackAudioCtx.destination);
+      activeOscillators = [osc1, osc2];
+      activeGainNodes = [masterGain, gain2];
+
+      osc1.start(now);
+      osc2.start(now);
+      osc1.stop(now + durationSec);
+      osc2.stop(now + durationSec);
+
+      previewTimerId = setTimeout(() => {
+        activeOscillators = [];
+        activeGainNodes = [];
+        previewTimerId = null;
+        if (onComplete) onComplete();
+      }, durationSec * 1000);
+    }
+
+    function playBeep(freq, durationSec = 0.08, volume = 0.22) {
+      if (!countInSoundEnabled) return;
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!playbackAudioCtx || playbackAudioCtx.state === "closed") {
+        playbackAudioCtx = new AudioCtx();
+      }
+      if (playbackAudioCtx.state === "suspended") {
+        playbackAudioCtx.resume();
+      }
+      const now = playbackAudioCtx.currentTime;
+      const osc = playbackAudioCtx.createOscillator();
+      const gain = playbackAudioCtx.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(volume, now);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
+      osc.connect(gain);
+      gain.connect(playbackAudioCtx.destination);
+      osc.start(now);
+      osc.stop(now + durationSec);
+    }
+
+    function handlePreviewClick() {
+      if (isRecording || isCountingIn) return;
+      const freq = (targetHz && targetHz > 0) ? targetHz : 261.63;
+      previewBtn.classList.add("playing");
+      previewBtnText.textContent = "Playing Reference Tone...";
+      statusLabel.textContent = `Listening to reference (${freq.toFixed(1)} Hz)...`;
+
+      playTargetTone(freq, 2.0, () => {
+        previewBtn.classList.remove("playing");
+        previewBtnText.textContent = "Preview Target Swara";
+        statusLabel.textContent = "Tap Start or microphone to record";
+      });
+    }
+
+    previewBtn.addEventListener("click", () => {
+      if (previewBtn.classList.contains("playing")) {
+        stopAllAudio();
+        previewBtn.classList.remove("playing");
+        previewBtnText.textContent = "Preview Target Swara";
+        statusLabel.textContent = "Tap Start or microphone to record";
+      } else {
+        handlePreviewClick();
+      }
+    });
+
+    function startCountInSequence() {
+      if (isRecording || isCountingIn) return;
+      clearError();
+      isCountingIn = true;
+      previewBtn.disabled = true;
+      countdownBox.style.display = "block";
+      setFrameHeight();
+
+      const freq = (targetHz && targetHz > 0) ? targetHz : 261.63;
+      countdownBadge.textContent = "STEP 1: REFERENCE TONE";
+      countdownDisplay.innerHTML = '<span>🎵</span>';
+      countdownSub.textContent = isFreePractice ? "Tonic Reference" : `${targetSwara} • ${freq.toFixed(1)} Hz`;
+      statusLabel.textContent = `Listen to reference tone (${freq.toFixed(1)} Hz)...`;
+
+      playTargetTone(freq, 2.0, () => {
+        if (!isCountingIn) return;
+        countdownBadge.textContent = "STEP 2: GET READY";
+        statusLabel.textContent = "Get ready to sing...";
+
+        let count = 3;
+        function showCount() {
+          if (!isCountingIn) return;
+          if (count > 0) {
+            countdownDisplay.innerHTML = `<span class="count-num">${count}</span>`;
+            countdownSub.textContent = isFreePractice ? "Prepare to sing" : `Sing ${targetSwara.split(" ")[0]} (${freq.toFixed(1)} Hz)`;
+            playBeep(880, 0.09, 0.24);
+            count--;
+            countdownTimerId = setTimeout(showCount, 1000);
+          } else {
+            countdownBadge.textContent = "SING NOW!";
+            countdownDisplay.innerHTML = '<span class="count-num start-pop">Start!</span>';
+            countdownSub.textContent = "Sustain note steadily now";
+            playBeep(1760, 0.16, 0.30);
+
+            countdownTimerId = setTimeout(() => {
+              if (!isCountingIn) return;
+              isCountingIn = false;
+              countdownBox.style.display = "none";
+              previewBtn.disabled = false;
+              startRecording();
+            }, 550);
+          }
+        }
+        showCount();
+      });
+    }
+
+    function cancelCountIn() {
+      isCountingIn = false;
+      stopAllAudio();
+      countdownBox.style.display = "none";
+      previewBtn.disabled = false;
+      previewBtn.classList.remove("playing");
+      previewBtnText.textContent = "Preview Target Swara";
+      resetUI();
+      setFrameHeight();
+    }
+
+    function drawPitchGraph() {
+      const rect = pitchCanvas.getBoundingClientRect();
+      const w = rect.width || pitchCanvas.parentElement.clientWidth || 640;
+      const h = 245;
+
+      canvasCtx.clearRect(0, 0, w, h);
+      canvasCtx.fillStyle = "#100B20";
+      canvasCtx.fillRect(0, 0, w, h);
+
+      const padLeft = 52;
+      const padRight = 56;
+      const padTop = 18;
+      const padBottom = 26;
+      const plotW = w - padLeft - padRight;
+      const plotH = h - padTop - padBottom;
+
+      const grid = (swaraGrid && swaraGrid.length > 0) ? swaraGrid : getDefaultSwaraGrid(tonicHz || 261.63);
+      const minSemitones = -12.0;
+      const maxSemitones = 16.0;
+      const stSpan = maxSemitones - minSemitones;
+
+      function semitoneToY(st) {
+        const norm = (st - minSemitones) / stSpan;
+        return padTop + plotH * (1.0 - Math.max(0, Math.min(1, norm)));
+      }
+
+      const currentRecTime = isRecording ? ((Date.now() - recordingStartTime) / 1000.0) : (pitchHistory.length > 0 ? pitchHistory[pitchHistory.length - 1].time : 8.0);
+      const timeWindow = Math.max(8.0, Math.min(20.0, currentRecTime + 0.8));
+
+      function timeToX(t) {
+        return padLeft + plotW * Math.max(0, Math.min(1, t / timeWindow));
+      }
+
+      canvasCtx.lineWidth = 1;
+      canvasCtx.strokeStyle = "rgba(184, 174, 207, 0.08)";
+      canvasCtx.fillStyle = "#B8AECF";
+      canvasCtx.font = "600 10px -apple-system, sans-serif";
+      canvasCtx.textAlign = "center";
+      canvasCtx.textBaseline = "top";
+
+      const timeStep = timeWindow <= 10.0 ? 1.0 : 2.0;
+      for (let t = 0; t <= timeWindow; t += timeStep) {
+        const x = timeToX(t);
+        canvasCtx.beginPath();
+        canvasCtx.moveTo(x, padTop);
+        canvasCtx.lineTo(x, padTop + plotH);
+        canvasCtx.stroke();
+        canvasCtx.fillText(`${t.toFixed(0)}s`, x, padTop + plotH + 6);
+      }
+
+      for (let i = 0; i < grid.length; i++) {
+        const item = grid[i];
+        const y = semitoneToY(item.semitones);
+        if (y < padTop || y > padTop + plotH) continue;
+
+        if (item.is_target) {
+          canvasCtx.save();
+          canvasCtx.lineWidth = 2.2;
+          canvasCtx.strokeStyle = "#E9B44C";
+          canvasCtx.setLineDash([5, 4]);
+          canvasCtx.beginPath();
+          canvasCtx.moveTo(padLeft, y);
+          canvasCtx.lineTo(padLeft + plotW, y);
+          canvasCtx.stroke();
+          canvasCtx.restore();
+
+          canvasCtx.fillStyle = "#E9B44C";
+          canvasCtx.font = "800 11px -apple-system, sans-serif";
+          canvasCtx.textAlign = "right";
+          canvasCtx.textBaseline = "middle";
+          canvasCtx.fillText(`★ ${item.symbol}`, padLeft - 6, y);
+
+          canvasCtx.fillStyle = "#FFB547";
+          canvasCtx.font = "700 10px -apple-system, sans-serif";
+          canvasCtx.textAlign = "left";
+          canvasCtx.fillText(`${item.frequency.toFixed(1)}Hz`, padLeft + plotW + 6, y);
+        } else if (item.swara === "Sa") {
+          canvasCtx.lineWidth = 1.2;
+          canvasCtx.strokeStyle = "rgba(166, 108, 255, 0.40)";
+          canvasCtx.setLineDash([3, 3]);
+          canvasCtx.beginPath();
+          canvasCtx.moveTo(padLeft, y);
+          canvasCtx.lineTo(padLeft + plotW, y);
+          canvasCtx.stroke();
+          canvasCtx.setLineDash([]);
+
+          canvasCtx.fillStyle = "#A66CFF";
+          canvasCtx.font = "700 10px -apple-system, sans-serif";
+          canvasCtx.textAlign = "right";
+          canvasCtx.textBaseline = "middle";
+          canvasCtx.fillText(item.symbol, padLeft - 6, y);
+
+          canvasCtx.fillStyle = "#B8AECF";
+          canvasCtx.font = "600 9.5px -apple-system, sans-serif";
+          canvasCtx.textAlign = "left";
+          canvasCtx.fillText(item.western_note, padLeft + plotW + 6, y);
+        } else {
+          canvasCtx.lineWidth = 1.0;
+          canvasCtx.strokeStyle = "rgba(184, 174, 207, 0.08)";
+          canvasCtx.setLineDash([]);
+          canvasCtx.beginPath();
+          canvasCtx.moveTo(padLeft, y);
+          canvasCtx.lineTo(padLeft + plotW, y);
+          canvasCtx.stroke();
+
+          canvasCtx.fillStyle = "#B8AECF";
+          canvasCtx.font = "600 9.5px -apple-system, sans-serif";
+          canvasCtx.textAlign = "right";
+          canvasCtx.textBaseline = "middle";
+          canvasCtx.fillText(item.symbol, padLeft - 6, y);
+
+          canvasCtx.fillStyle = "#7D7198";
+          canvasCtx.font = "500 9px -apple-system, sans-serif";
+          canvasCtx.textAlign = "left";
+          canvasCtx.fillText(item.western_note, padLeft + plotW + 6, y);
+        }
+      }
+
+      if (pitchHistory.length > 0) {
+        canvasCtx.save();
+        canvasCtx.lineWidth = 3.0;
+        canvasCtx.strokeStyle = "#00F0FF";
+        canvasCtx.lineCap = "round";
+        canvasCtx.lineJoin = "round";
+
+        let inSegment = false;
+        let lastPtX = 0;
+        let lastPtY = 0;
+        let lastIsVoiced = false;
+
+        for (let i = 0; i < pitchHistory.length; i++) {
+          const pt = pitchHistory[i];
+          if (!pt.voiced) {
+            if (inSegment) {
+              canvasCtx.stroke();
+              inSegment = false;
+            }
+            continue;
+          }
+
+          const x = timeToX(pt.time);
+          const y = semitoneToY(pt.semitones);
+          if (!inSegment) {
+            canvasCtx.beginPath();
+            canvasCtx.moveTo(x, y);
+            inSegment = true;
+          } else {
+            canvasCtx.lineTo(x, y);
+          }
+          lastPtX = x;
+          lastPtY = y;
+          lastIsVoiced = true;
+        }
+
+        if (inSegment) {
+          canvasCtx.stroke();
+        }
+        canvasCtx.restore();
+
+        if (isRecording && lastIsVoiced && lastPtX > 0) {
+          canvasCtx.save();
+          canvasCtx.beginPath();
+          canvasCtx.arc(lastPtX, lastPtY, 7, 0, Math.PI * 2);
+          canvasCtx.fillStyle = "rgba(0, 240, 255, 0.35)";
+          canvasCtx.fill();
+
+          canvasCtx.beginPath();
+          canvasCtx.arc(lastPtX, lastPtY, 4, 0, Math.PI * 2);
+          canvasCtx.fillStyle = "#FFFFFF";
+          canvasCtx.fill();
+          canvasCtx.restore();
+        }
+      } else {
+        canvasCtx.fillStyle = "#B8AECF";
+        canvasCtx.font = "600 12px -apple-system, sans-serif";
+        canvasCtx.textAlign = "center";
+        canvasCtx.textBaseline = "middle";
+        canvasCtx.fillText("Tap Start or the microphone button to view your live pitch graph", w / 2, h / 2);
+      }
+    }
+
+    function liveAudioLoop() {
+      if (!isRecording || isPaused) return;
+      animFrameId = requestAnimationFrame(liveAudioLoop);
+      if (!analyserNode || !audioContext) return;
+
+      if (!timeDomainBuffer || timeDomainBuffer.length !== analyserNode.fftSize) {
+        timeDomainBuffer = new Float32Array(analyserNode.fftSize);
+      }
+      analyserNode.getFloatTimeDomainData(timeDomainBuffer);
+      drawWaveform(timeDomainBuffer);
+
+      const nowSec = (Date.now() - recordingStartTime) / 1000.0;
+      const pitchRes = detectPitchYIN(timeDomainBuffer, audioContext.sampleRate);
+
+      if (pitchRes.voiced && pitchRes.freq > 0) {
+        recentPitchBuffer.push(pitchRes.freq);
+        if (recentPitchBuffer.length > 5) recentPitchBuffer.shift();
+        const medFreq = computeMedian(recentPitchBuffer);
+
+        let filteredFreq = pitchRes.freq;
+        if (Math.abs(filteredFreq - medFreq * 2) < medFreq * 0.12 || Math.abs(filteredFreq - medFreq * 0.5) < medFreq * 0.12) {
+          filteredFreq = medFreq;
+        }
+
+        const displayFreq = (lastSmoothedFreq > 0) ? (0.75 * filteredFreq + 0.25 * lastSmoothedFreq) : filteredFreq;
+        lastSmoothedFreq = displayFreq;
+
+        const baseTonic = tonicHz || 261.63;
+        const semitones = 12.0 * Math.log2(displayFreq / baseTonic);
+        const centsDev = (targetHz && targetHz > 0) ? (1200.0 * Math.log2(filteredFreq / targetHz)) : 0.0;
+        const detectedSwara = freqToClosestSwara(filteredFreq, baseTonic);
+        const westernNote = freqToWesternNote(filteredFreq);
+
+        pitchHistory.push({
+          time: Math.round(nowSec * 100) / 100,
+          freq: Math.round(filteredFreq * 10) / 10,
+          displayFreq: Math.round(displayFreq * 10) / 10,
+          semitones: Math.round(semitones * 100) / 100,
+          cents: Math.round(centsDev * 10) / 10,
+          swara: detectedSwara,
+          voiced: true,
+        });
+
+        liveStatusDot.classList.remove("idle");
+        liveStatusText.textContent = `Singing: ${detectedSwara} (${westernNote})`;
+        metricDetected.textContent = `${detectedSwara} (${westernNote})`;
+        metricFreq.textContent = `${filteredFreq.toFixed(1)} Hz`;
+        const sign = centsDev > 0 ? "+" : "";
+        metricDev.textContent = `${sign}${centsDev.toFixed(1)} cents`;
+
+        const absCents = Math.abs(centsDev);
+        pitchStatusBadge.className = "status-badge";
+        if (absCents <= 15.0) {
+          pitchStatusBadge.classList.add("badge-intune");
+          pitchStatusBadge.textContent = "In Tune";
+        } else if (centsDev > 35.0) {
+          pitchStatusBadge.classList.add("badge-sharp");
+          pitchStatusBadge.textContent = "Sharp";
+        } else if (centsDev > 15.0) {
+          pitchStatusBadge.classList.add("badge-sharp");
+          pitchStatusBadge.textContent = "Slightly Sharp";
+        } else if (centsDev < -35.0) {
+          pitchStatusBadge.classList.add("badge-flat");
+          pitchStatusBadge.textContent = "Flat";
+        } else {
+          pitchStatusBadge.classList.add("badge-flat");
+          pitchStatusBadge.textContent = "Slightly Flat";
+        }
+      } else {
+        recentPitchBuffer = [];
+        lastSmoothedFreq = 0;
+        pitchHistory.push({
+          time: Math.round(nowSec * 100) / 100,
+          freq: 0,
+          displayFreq: 0,
+          semitones: 0,
+          cents: 0,
+          swara: "",
+          voiced: false,
+        });
+        liveStatusDot.classList.add("idle");
+        liveStatusText.textContent = "Waiting for your voice...";
+        metricDetected.textContent = "--";
+        metricFreq.textContent = "-- Hz";
+        metricDev.textContent = "-- cents";
+        pitchStatusBadge.className = "status-badge badge-waiting";
+        pitchStatusBadge.textContent = "Listening";
+      }
+
+      drawPitchGraph();
+    }
+
+    function encodeWAV(samples, sampleRate) {
+      const buffer = new ArrayBuffer(44 + samples.length * 2);
+      const view = new DataView(buffer);
+
+      function writeString(offset, string) {
+        for (let i = 0; i < string.length; i++) {
+          view.setUint8(offset + i, string.charCodeAt(i));
+        }
+      }
+
+      writeString(0, "RIFF");
+      view.setUint32(4, 36 + samples.length * 2, true);
+      writeString(8, "WAVE");
+      writeString(12, "fmt ");
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * 2, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      writeString(36, "data");
+      view.setUint32(40, samples.length * 2, true);
+
+      let offset = 44;
+      for (let i = 0; i < samples.length; i++, offset += 2) {
+        const s = Math.max(-1, Math.min(1, samples[i]));
+        view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7FFF, true);
+      }
+
+      return new Blob([view], { type: "audio/wav" });
+    }
+
+    async function startRecording() {
+      clearError();
+      statusLabel.textContent = "Starting microphone...";
+
+      try {
+        mediaStream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: true,
+            noiseSuppression: true,
+            autoGainControl: false,
+          }
+        });
+      } catch (err) {
+        console.error("Mic error:", err);
+        showError("Microphone access denied or unavailable. Please allow microphone access in browser settings.");
+        statusLabel.textContent = "Tap Start or microphone to record";
+        return;
+      }
+
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        audioContext = new AudioCtx();
+        const source = audioContext.createMediaStreamSource(mediaStream);
+
+        analyserNode = audioContext.createAnalyser();
+        analyserNode.fftSize = 2048;
+        source.connect(analyserNode);
+
+        scriptProcessor = audioContext.createScriptProcessor(2048, 1, 1);
+        recordedPCM = [];
+        scriptProcessor.onaudioprocess = (e) => {
+          if (!isRecording || isPaused) return;
+          const inputData = e.inputBuffer.getChannelData(0);
+          recordedPCM.push(new Float32Array(inputData));
+        };
+
+        source.connect(scriptProcessor);
+        scriptProcessor.connect(audioContext.destination);
+
+        pitchHistory = [];
+        recentPitchBuffer = [];
+        lastSmoothedFreq = 0;
+        recordingStartTime = Date.now();
+        isRecording = true;
+        isPaused = false;
+        pauseStartedAt = 0;
+        elapsedSeconds = 0;
+
+        timerText.textContent = "00:00";
+        timerBadge.classList.add("visible");
+        statusLabel.textContent = "Recording… tap Pause or Stop";
+        micBtn.classList.add("recording");
+        micBtn.classList.remove("paused");
+        micBtn.setAttribute("title", "Click to stop recording");
+        pulseRing.classList.add("active");
+        micIcon.style.display = "none";
+        stopIcon.style.display = "block";
+        previewBtn.disabled = true;
+        startCtrlBtn.disabled = true;
+        pauseCtrlBtn.disabled = false;
+        resumeCtrlBtn.disabled = true;
+        stopCtrlBtn.disabled = false;
+
+        liveStatusDot.classList.add("idle");
+        liveStatusText.textContent = "Waiting for your voice...";
+        pitchStatusBadge.className = "status-badge badge-waiting";
+        pitchStatusBadge.textContent = "Listening";
+
+        liveAudioLoop();
+
+        timerInterval = setInterval(() => {
+          if (!isPaused) {
+            elapsedSeconds++;
+            timerText.textContent = formatTime(elapsedSeconds);
+            if (elapsedSeconds >= MAX_RECORDING_SECONDS) {
+              stopRecording();
+            }
+          }
+        }, 1000);
+
+      } catch (err) {
+        console.error("AudioContext error:", err);
+        showError("Audio system error: " + err.message);
+        cleanupTracks();
+        resetUI();
+      }
+    }
+
+    function pauseRecording() {
+      if (!isRecording || isPaused) return;
+      isPaused = true;
+      pauseStartedAt = Date.now();
+      if (animFrameId) {
+        cancelAnimationFrame(animFrameId);
+        animFrameId = null;
+      }
+      micBtn.classList.remove("recording");
+      micBtn.classList.add("paused");
+      pulseRing.classList.remove("active");
+      statusLabel.textContent = "Paused — click Resume or Stop";
+      pauseCtrlBtn.disabled = true;
+      resumeCtrlBtn.disabled = false;
+      pitchStatusBadge.className = "status-badge badge-waiting";
+      pitchStatusBadge.textContent = "Paused";
+    }
+
+    function resumeRecording() {
+      if (!isRecording || !isPaused) return;
+      if (pauseStartedAt > 0) {
+        recordingStartTime += (Date.now() - pauseStartedAt);
+        pauseStartedAt = 0;
+      }
+      isPaused = false;
+      micBtn.classList.remove("paused");
+      micBtn.classList.add("recording");
+      pulseRing.classList.add("active");
+      statusLabel.textContent = "Recording… tap Pause or Stop";
+      pauseCtrlBtn.disabled = false;
+      resumeCtrlBtn.disabled = true;
+      pitchStatusBadge.className = "status-badge badge-waiting";
+      pitchStatusBadge.textContent = "Listening";
+      liveAudioLoop();
+    }
+
+    function stopRecording() {
+      if (!isRecording) return;
+      isRecording = false;
+      clearInterval(timerInterval);
+      if (animFrameId) {
+        cancelAnimationFrame(animFrameId);
+        animFrameId = null;
+      }
+      statusLabel.textContent = "Finalizing recording...";
+      drawPitchGraph();
+
+      let totalLength = 0;
+      for (let i = 0; i < recordedPCM.length; i++) {
+        totalLength += recordedPCM[i].length;
+      }
+      const flattened = new Float32Array(totalLength);
+      let offset = 0;
+      for (let i = 0; i < recordedPCM.length; i++) {
+        flattened.set(recordedPCM[i], offset);
+        offset += recordedPCM[i].length;
+      }
+
+      const sampleRate = audioContext ? audioContext.sampleRate : 44100;
+      cleanupTracks();
+      resetUI();
+
+      if (flattened.length < sampleRate * 0.3) {
+        showError("Recording is too short. Please sustain a swara note for at least 1-2 seconds.");
+        return;
+      }
+
+      const wavBlob = encodeWAV(flattened, sampleRate);
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const base64Data = reader.result.split(",")[1];
+        statusLabel.textContent = "Analysing your swara...";
+        liveStatusDot.classList.add("idle");
+        liveStatusText.textContent = "Practice complete • Analysing...";
+        pitchStatusBadge.textContent = "Done";
+
+        setComponentValue({
+          audio_base64: base64Data,
+          sample_rate: sampleRate,
+          duration: flattened.length / sampleRate,
+          format: "WAV",
+          timestamp: Date.now(),
+          pitch_contour_data: pitchHistory,
+        });
+      };
+      reader.readAsDataURL(wavBlob);
+    }
+
+    function cleanupTracks() {
+      if (mediaStream) {
+        mediaStream.getTracks().forEach((track) => track.stop());
+        mediaStream = null;
+      }
+      if (scriptProcessor) {
+        scriptProcessor.disconnect();
+        scriptProcessor = null;
+      }
+      if (analyserNode) {
+        analyserNode.disconnect();
+        analyserNode = null;
+      }
+      if (audioContext && audioContext.state !== "closed") {
+        audioContext.close();
+        audioContext = null;
+      }
+    }
+
+    function resetUI() {
+      isPaused = false;
+      micBtn.classList.remove("recording", "paused");
+      micBtn.setAttribute("title", "Click to start recording your swara");
+      pulseRing.classList.remove("active");
+      micIcon.style.display = "block";
+      stopIcon.style.display = "none";
+      timerBadge.classList.remove("visible");
+      statusLabel.textContent = "Tap Start or microphone to record";
+      previewBtn.disabled = false;
+      startCtrlBtn.disabled = false;
+      pauseCtrlBtn.disabled = true;
+      resumeCtrlBtn.disabled = true;
+      stopCtrlBtn.disabled = true;
+      drawWaveform(null);
+    }
+
+    function triggerStart() {
+      if (isRecording || isCountingIn) return;
+      if (countInEnabled) {
+        startCountInSequence();
+      } else {
+        startRecording();
+      }
+    }
+
+    micBtn.addEventListener("click", () => {
+      if (isCountingIn) {
+        cancelCountIn();
+        statusLabel.textContent = "Cancelled. Tap Start to record";
+        return;
+      }
+      if (isRecording) {
+        stopRecording();
+      } else {
+        triggerStart();
+      }
+    });
+
+    startCtrlBtn.addEventListener("click", triggerStart);
+    pauseCtrlBtn.addEventListener("click", pauseRecording);
+    resumeCtrlBtn.addEventListener("click", resumeRecording);
+    stopCtrlBtn.addEventListener("click", stopRecording);
+  </script>
+</body>
+
+</html>

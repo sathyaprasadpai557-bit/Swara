@@ -1,0 +1,17 @@
+reference_id,swara_label,ratio_to_tonic,octave_offset,tuning_system,source,validation_status,notes
+S_madhya,Sa (Shadjam),1.0,0,Shadja-Tonic Anchor,Carnatic fundamental acoustic baseline,pipeline_test_reference,Fundamental tonic reference (1/1 ratio). Standard pipeline test reference.
+R1_madhya,Shuddha Rishabham (R1),1.0667,0,Just Intonation (16/15),Standard Carnatic acoustic ratio,validated,16/15 ratio
+R2_madhya,Chatushruti Rishabham (R2),1.1250,0,Just Intonation (9/8),Standard Carnatic acoustic ratio,validated,9/8 ratio
+R3_madhya,Shatshruti Rishabham (R3),1.2000,0,Just Intonation (6/5),Standard Carnatic acoustic ratio,validated,6/5 ratio
+G1_madhya,Shuddha Gandharam (G1),1.1250,0,Just Intonation (9/8),Standard Carnatic acoustic ratio,validated,9/8 ratio (same frequency as R2)
+G2_madhya,Sadharana Gandharam (G2),1.2000,0,Just Intonation (6/5),Standard Carnatic acoustic ratio,validated,6/5 ratio
+G3_madhya,Antara Gandharam (G3),1.2500,0,Just Intonation (5/4),Standard Carnatic acoustic ratio,validated,5/4 ratio
+M1_madhya,Shuddha Madhyamam (M1),1.3333,0,Just Intonation (4/3),Standard Carnatic acoustic ratio,validated,4/3 ratio
+M2_madhya,Prati Madhyamam (M2),1.4063,0,Just Intonation (45/32),Standard Carnatic acoustic ratio,validated,45/32 ratio
+P_madhya,Panchamam (P),1.5,0,Just Intonation (3/2),Standard Carnatic acoustic ratio,validated,3/2 ratio
+D1_madhya,Shuddha Dhaivatam (D1),1.6000,0,Just Intonation (8/5),Standard Carnatic acoustic ratio,validated,8/5 ratio
+D2_madhya,Chatushruti Dhaivatam (D2),1.6667,0,Just Intonation (5/3),Standard Carnatic acoustic ratio,validated,5/3 ratio
+D3_madhya,Shatshruti Dhaivatam (D3),1.8000,0,Just Intonation (9/5),Standard Carnatic acoustic ratio,validated,9/5 ratio
+N1_madhya,Shuddha Nishadam (N1),1.6667,0,Just Intonation (5/3),Standard Carnatic acoustic ratio,validated,5/3 ratio
+N2_madhya,Kaishiki Nishadam (N2),1.8000,0,Just Intonation (9/5),Standard Carnatic acoustic ratio,validated,9/5 ratio
+N3_madhya,Kakali Nishadam (N3),1.8750,0,Just Intonation (15/8),Standard Carnatic acoustic ratio,validated,15/8 ratio
