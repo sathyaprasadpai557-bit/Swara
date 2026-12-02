@@ -8,6 +8,7 @@ Provides unified persistence for both:
 Implements salted PBKDF2 password hashing and strict user-scoped analytics.
 """
 
+import atexit
 from datetime import date, datetime, timedelta, timezone
 import hashlib
 import hmac
@@ -156,6 +157,7 @@ def _get_pg_pool(pg_url: str) -> Any:
                 max_size=5,
                 timeout=20.0,
                 max_lifetime=300.0,
+                open=True,
                 kwargs={"row_factory": dict_row},
                 check=ConnectionPool.check_connection,
             )
@@ -172,6 +174,9 @@ def close_pg_pools() -> None:
             except Exception:
                 pass
         _PG_POOLS.clear()
+
+
+atexit.register(close_pg_pools)
 
 
 class _PgCursorProxy:

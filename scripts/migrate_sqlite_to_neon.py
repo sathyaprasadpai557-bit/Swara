@@ -264,17 +264,20 @@ def main() -> int:
         print("ERROR: DATABASE_URL environment variable is not set to a Neon PostgreSQL URL.", file=sys.stderr)
         return 1
 
-    if args.verify_only:
-        print("SQLite counts:", _read_sqlite_counts(args.sqlite))
-        print("Neon counts:", _read_postgres_counts(database._normalize_pg_url(raw_dsn)))
-        return 0
+    try:
+        if args.verify_only:
+            print("SQLite counts:", _read_sqlite_counts(args.sqlite))
+            print("Neon counts:", _read_postgres_counts(database._normalize_pg_url(raw_dsn)))
+            return 0
 
-    result = migrate_sqlite_to_postgres(source_db=args.sqlite, database_url=raw_dsn)
-    print("Migration complete.")
-    print("Backup:", result["backup_path"])
-    print("SQLite:", result["sqlite_counts"])
-    print("Neon:", result["postgres_counts"])
-    return 0
+        result = migrate_sqlite_to_postgres(source_db=args.sqlite, database_url=raw_dsn)
+        print("Migration complete.")
+        print("Backup:", result["backup_path"])
+        print("SQLite:", result["sqlite_counts"])
+        print("Neon:", result["postgres_counts"])
+        return 0
+    finally:
+        database.close_pg_pools()
 
 
 if __name__ == "__main__":

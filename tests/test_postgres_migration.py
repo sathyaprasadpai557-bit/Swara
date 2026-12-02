@@ -1,12 +1,14 @@
 """Tests for dual SQLite/PostgreSQL database layer, Neon SSL/pooling, and backup/migration."""
 
+import base64
 import os
 from pathlib import Path
 import sqlite3
+import uuid
 import pytest
 
 import database
-from flask_backend.app import create_app
+from flask_backend.app import _load_optional_env, create_app
 from scripts.migrate_sqlite_to_neon import backup_sqlite_database, migrate_sqlite_to_postgres
 
 
@@ -179,16 +181,122 @@ def test_sqlite_to_postgres_migration_queries_and_sequences(monkeypatch, tmp_pat
     assert session_inserts[0][-1] == f"legacy_{sid}"
 
 
+def _resolve_live_neon_url() -> str:
+    if os.environ.get("RUN_LIVE_NEON_TESTS") != "1" and not os.environ.get("NEON_TEST_DATABASE_URL"):
+        return ""
+    explicit = os.environ.get("NEON_TEST_DATABASE_URL", "").strip()
+    if database._is_pg_dsn(explicit):
+        return explicit
+    _load_optional_env(Path(__file__).resolve().parent.parent / "flask_backend" / ".env")
+    env_url = os.environ.get("DATABASE_URL", "").strip()
+    return env_url if database._is_pg_dsn(env_url) else ""
+
+
 @pytest.mark.skipif(
-    not database._is_pg_dsn(os.environ.get("NEON_TEST_DATABASE_URL", "")),
-    reason="Set NEON_TEST_DATABASE_URL to run live Neon PostgreSQL integration tests.",
+    not _resolve_live_neon_url(),
+    reason="Set RUN_LIVE_NEON_TESTS=1 (with flask_backend/.env DATABASE_URL) to run live Neon tests.",
 )
 def test_live_neon_postgres_end_to_end():
-    """Live Neon PostgreSQL connectivity, auth, sync deduplication, and analytics check."""
-    neon_url = os.environ["NEON_TEST_DATABASE_URL"]
-    app = create_app(db_path=neon_url)
-    app.config["TESTING"] = True
-    with app.test_client() as client:
-        h = client.get("/api/health")
-        assert h.status_code == 200
-        assert h.get_json()["database"] == "postgresql"
+    """Live Neon PostgreSQL connectivity, auth, sync deduplication, analytics, and FK integrity."""
+    neon_url = _resolve_live_neon_url()
+    temp_email = f"neon_probe_{uuid.uuid4().hex[:10]}@example.com"
+
+    try:
+        app = create_app(db_path=neon_url)
+        app.config["TESTING"] = True
+        with app.test_client() as client:
+            h = client.get("/api/health")
+            assert h.status_code == 200
+            assert h.get_json()["database"] == "postgresql"
+
+            # Signup & Login
+            reg = client.post(
+                "/api/auth/register",
+                json={
+                    "email": temp_email,
+                    "password": "NeonPassword123",
+                    "full_name": "Neon Probe User",
+                    "preferred_shruti": "2 Kattai (D)",
+                },
+            )
+            assert reg.status_code == 201
+            reg_json = reg.get_json()
+            token = reg_json["access_token"]
+            uid = reg_json["user"]["id"]
+            headers = {"Authorization": f"Bearer {token}"}
+
+            bad_login = client.post(
+                "/api/auth/login",
+                json={"email": temp_email, "password": "WrongPassword"},
+            )
+            assert bad_login.status_code == 401
+
+            good_login = client.post(
+                "/api/auth/login",
+                json={"email": temp_email, "password": "NeonPassword123"},
+            )
+            assert good_login.status_code == 200
+
+            # Preferences PUT
+            pref_res = client.put(
+                "/api/user/preferences",
+                headers=headers,
+                json={"preferred_shruti": "5 Kattai (G)", "count_in_enabled": False},
+            )
+            assert pref_res.status_code == 200
+            assert pref_res.get_json()["user"]["preferred_shruti"] == "5 Kattai (G)"
+
+            # Sync session + duplicate protection
+            sync_payload = {
+                "sessions": [
+                    {
+                        "client_sync_id": f"neon-sync-{uuid.uuid4().hex[:8]}",
+                        "timestamp": "2026-12-02T10:00:00Z",
+                        "target_swara": "Pa",
+                        "swara_variant": "Panchamam (P)",
+                        "shruti": "5 Kattai (G)",
+                        "target_hz": 587.99,
+                        "detected_hz": 588.1,
+                        "accuracy_percent": 98.5,
+                        "pitch_diff_cents": 0.3,
+                        "stability_std": 2.1,
+                        "duration_sec": 3.0,
+                        "result_label": "Excellent",
+                        "feedback_message": "Steady Pa",
+                        "audio_base64": base64.b64encode(b"RIFF_NEON_AUDIO").decode("ascii"),
+                    }
+                ]
+            }
+            s1 = client.post("/api/sessions/sync", headers=headers, json=sync_payload)
+            assert s1.status_code == 200
+            assert s1.get_json()["inserted_count"] == 1
+            sid = s1.get_json()["sessions"][0]["id"]
+
+            s2 = client.post("/api/sessions/sync", headers=headers, json=sync_payload)
+            assert s2.status_code == 200
+            assert s2.get_json()["inserted_count"] == 0
+
+            aud = client.get(f"/api/sessions/{sid}/audio", headers=headers)
+            assert aud.status_code == 200
+            assert aud.data == b"RIFF_NEON_AUDIO"
+
+            # Analytics & lesson upsert on live Neon
+            stats = database.get_user_dashboard_stats(uid, db_path=neon_url)
+            assert stats["total_sessions"] == 1
+            prog = database.get_user_progress_data(uid, db_path=neon_url)
+            assert len(prog["sessions"]) == 1
+            weekly = database.get_weekly_practice_summary(uid, db_path=neon_url)
+            assert weekly["sessions_this_week"] == 1
+            assert database.mark_lesson_status(uid, "neon_lesson_1", "completed", 98.5, db_path=neon_url)
+
+        # Verify preserved real migrated records remain intact
+        with database.get_connection(neon_url) as conn:
+            u_cnt = conn.execute("SELECT COUNT(*) AS c FROM users").fetchone()["c"]
+            s_cnt = conn.execute("SELECT COUNT(*) AS c FROM practice_sessions").fetchone()["c"]
+            assert u_cnt >= 2
+            assert s_cnt >= 21
+    finally:
+        with database.get_connection(neon_url) as conn:
+            conn.execute("DELETE FROM users WHERE email = ?", (temp_email,))
+            conn.commit()
+        database.close_pg_pools()
